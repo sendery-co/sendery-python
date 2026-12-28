@@ -1,5 +1,6 @@
 """Server-side Sendery template API client."""
 import base64
+import hmac
 import json
 import math
 import random
@@ -11,6 +12,29 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse, quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
+
+
+def verify_webhook(secret, body, headers):
+    """Verify a webhook using its unmodified request bytes and headers."""
+    if not isinstance(secret, str) or not secret.startswith("whsec_") or not isinstance(body, bytes):
+        return False
+    values = {name.lower(): value for name, value in headers.items()}
+    event_id = values.get("webhook-id")
+    stamp = values.get("webhook-timestamp")
+    signatures = values.get("webhook-signature")
+    if not all(isinstance(item, str) and item for item in (event_id, stamp, signatures)):
+        return False
+    if not re.fullmatch(r"[0-9]{10}", stamp) or abs(int(time.time()) - int(stamp)) > 300:
+        return False
+    try:
+        key = base64.b64decode(secret[6:], validate=True)
+    except ValueError:
+        return False
+    if len(key) != 32:
+        return False
+    value = f"{event_id}.{stamp}.".encode() + body
+    expected = b"v1," + base64.b64encode(hmac.digest(key, value, "sha256"))
+    return any(hmac.compare_digest(expected, part) for part in signatures.encode().split())
 
 
 def attachment(filename, content, content_type="application/octet-stream"):

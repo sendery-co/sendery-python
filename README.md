@@ -150,3 +150,7 @@ receipt = sendery.event(
 `language` selects a published template translation; omit it to use the template’s default.
 
 Retries reuse the same event data and idempotency key. To retry across jobs or process restarts, supply and persist your own key. A successful response confirms that Sendery accepted the event. [Learn what you can automate with workflows](https://sendery.co/en/docs/build-workflow).
+
+## Verify webhooks
+
+Call `verify_webhook(secret, raw_body, headers)` with the signing secret, the original body as bytes and the request headers as a dictionary. Check the result before parsing JSON. The helper rejects signatures more than five minutes from the current time. Ignore duplicate [webhook IDs](https://sendery.co/en/docs/webhooks).
